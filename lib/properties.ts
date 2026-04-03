@@ -1,0 +1,118 @@
+import { SupabaseClient } from '@supabase/supabase-js'
+import { createClient as createBrowserClient } from './supabase/client'
+import { Property, PropertyStatus, PropertyCategory } from './types'
+
+function mapDbToProperty(dbProp: any): Property {
+  // Determine status from tags or fallback
+  const status = (dbProp.tags && dbProp.tags.length > 0) 
+    ? (dbProp.tags.filter((t: string) => t !== 'Featured')[0] as PropertyStatus)
+    : (dbProp.type === 'rent' ? 'For Rent' : 'For Sale') as PropertyStatus
+
+  const isFeatured = dbProp.is_featured || dbProp.tags?.includes('Featured')
+
+  return {
+    id: dbProp.id,
+    title: dbProp.title,
+    slug: dbProp.slug,
+    location: `${dbProp.city || ''}, ${dbProp.state || ''}`.trim().replace(/, $/, '').replace(/^, /, ''),
+    price: dbProp.price,
+    pricePerMonth: dbProp.type === 'rent' ? dbProp.price : undefined,
+    beds: dbProp.beds,
+    baths: dbProp.baths,
+    area: dbProp.sqm,
+    images: dbProp.images || [],
+    status: status,
+    category: dbProp.category as PropertyCategory,
+    description: dbProp.description || '',
+    isFeatured: isFeatured
+  }
+}
+
+export async function getProperties(client?: SupabaseClient) {
+  const supabase = client || createBrowserClient()
+  const { data, error } = await supabase
+    .from('properties')
+    .select('*')
+    .order('created_at', { ascending: false })
+
+  if (error) {
+    console.error('Error fetching properties:', error)
+    return []
+  }
+
+  return data.map(mapDbToProperty)
+}
+
+export async function getPaginatedProperties(client?: SupabaseClient, page: number = 1, limit: number = 8) {
+  const supabase = client || createBrowserClient()
+  const from = (page - 1) * limit
+  const to = from + limit - 1
+
+  const { data, error, count } = await supabase
+    .from('properties')
+    .select('*', { count: 'exact' })
+    .order('created_at', { ascending: false })
+    .range(from, to)
+
+  if (error) {
+    console.error('Error fetching paginated properties:', error)
+    return { data: [], total: 0 }
+  }
+
+  return { 
+    data: data.map(mapDbToProperty),
+    total: count || 0
+  }
+}
+
+export async function getPropertyBySlug(slug: string, client?: SupabaseClient) {
+  const supabase = client || createBrowserClient()
+  const { data, error } = await supabase
+    .from('properties')
+    .select('*')
+    .eq('slug', slug)
+    .single()
+
+  if (error) {
+    console.error(`Error fetching property by slug ${slug}:`, error)
+    return null
+  }
+
+  return mapDbToProperty(data)
+}
+
+export async function getFeaturedProperties(client?: SupabaseClient, limit: number = 4) {
+  const supabase = client || createBrowserClient()
+  const { data, error } = await supabase
+    .from('properties')
+    .select('*')
+    .eq('is_featured', true)
+    .limit(limit)
+
+  if (error) {
+    console.error('Error fetching featured properties:', error)
+    return []
+  }
+
+  return data.map(mapDbToProperty)
+}
+
+export async function getRandomFeaturedProperties(client?: SupabaseClient, count: number = 2) {
+  const supabase = client || createBrowserClient()
+  
+  // Fetch all featured properties to pick randomly
+  // If the table grows large, this should be an RPC or a better SQL query
+  const { data, error } = await supabase
+    .from('properties')
+    .select('*')
+    .eq('is_featured', true)
+
+  if (error || !data || data.length === 0) {
+    console.error('Error fetching random featured properties:', error)
+    return []
+  }
+
+  // Shuffle and pick
+  const shuffled = [...data].sort(() => 0.5 - Math.random())
+  return shuffled.slice(0, count).map(mapDbToProperty)
+}
