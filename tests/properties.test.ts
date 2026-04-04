@@ -86,15 +86,16 @@ describe('Property Data Access Layer', () => {
   })
 
   it('should fetch random featured properties', async () => {
+    const mockIds = [{ id: '1' }, { id: '2' }, { id: '3' }]
     const mockData = [
       { id: '1', title: 'F1', slug: 'f1', is_featured: true },
-      { id: '2', title: 'F2', slug: 'f2', is_featured: true },
-      { id: '3', title: 'F3', slug: 'f3', is_featured: true }
+      { id: '2', title: 'F2', slug: 'f2', is_featured: true }
     ]
     const mockSupabase = {
       from: vi.fn().mockReturnThis(),
       select: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ data: mockData, error: null })
+      eq: vi.fn().mockResolvedValue({ data: mockIds, error: null }),
+      in: vi.fn().mockResolvedValue({ data: mockData, error: null })
     }
     vi.mocked(createClient).mockReturnValue(mockSupabase as any)
 

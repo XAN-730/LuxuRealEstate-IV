@@ -13,40 +13,89 @@ interface PropertyGridProps {
   totalCount: number;
 }
 
+type FilterType = "all" | "sale" | "rent"
+
 export function PropertyGrid({ initialProperties, totalCount }: PropertyGridProps) {
   const [properties, setProperties] = useState<Property[]>(initialProperties)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
+  const [total, setTotal] = useState(totalCount)
+  const [filter, setFilter] = useState<FilterType>("all")
   const [hasMore, setHasMore] = useState(initialProperties.length < totalCount)
   const limit = 8
 
-  const loadMore = async () => {
-    if (loading || !hasMore) return
-    
+  const fetchProperties = async (pageNum: number, currentFilter: FilterType, append: boolean = true) => {
     setLoading(true)
-    const nextPage = page + 1
     const supabase = createClient()
+    const type = currentFilter === "all" ? undefined : currentFilter
     
     try {
-      const { data, total } = await getPaginatedProperties(supabase, nextPage, limit)
+      const { data, total: newTotal } = await getPaginatedProperties(supabase, pageNum, limit, type)
       
-      if (data.length > 0) {
+      if (append) {
         const newProperties = [...properties, ...data]
         setProperties(newProperties)
-        setPage(nextPage)
-        setHasMore(newProperties.length < total)
+        setHasMore(newProperties.length < newTotal)
       } else {
-        setHasMore(false)
+        setProperties(data)
+        setTotal(newTotal)
+        setHasMore(data.length < newTotal)
       }
+      setPage(pageNum)
     } catch (error) {
-      console.error("Error loading more properties:", error)
+      console.error("Error fetching properties:", error)
     } finally {
       setLoading(false)
     }
   }
 
+  const loadMore = () => {
+    if (loading || !hasMore) return
+    fetchProperties(page + 1, filter, true)
+  }
+
+  const handleFilterChange = (newFilter: FilterType) => {
+    if (newFilter === filter || loading) return
+    setFilter(newFilter)
+    setPage(1)
+    fetchProperties(1, newFilter, false)
+  }
+
   return (
-    <>
+    <section className="container mx-auto px-4 py-16 lg:px-8">
+      <div className="flex items-center justify-between mb-8">
+        <div>
+          <h2 className="text-3xl font-serif font-bold tracking-tight mb-2">New in Market</h2>
+          <p className="text-muted-foreground">Fresh opportunities added this week.</p>
+        </div>
+        <div className="flex items-center gap-2 p-1 bg-muted/50 rounded-lg">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className={`rounded-md text-xs font-bold px-4 ${filter === 'all' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleFilterChange('all')}
+          >
+            All
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className={`rounded-md text-xs font-bold px-4 ${filter === 'sale' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleFilterChange('sale')}
+          >
+            Buy
+          </Button>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className={`rounded-md text-xs font-bold px-4 ${filter === 'rent' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleFilterChange('rent')}
+          >
+            Rent
+          </Button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {properties.map((property) => (
           <PropertyCard key={property.id} property={property} variant="standard" />
@@ -69,6 +118,6 @@ export function PropertyGrid({ initialProperties, totalCount }: PropertyGridProp
           </Button>
         </div>
       )}
-    </>
+    </section>
   )
 }

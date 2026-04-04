@@ -43,7 +43,7 @@ export async function getProperties(client?: SupabaseClient) {
   return data.map(mapDbToProperty)
 }
 
-export async function getPaginatedProperties(client?: SupabaseClient, pageOrFrom: number = 1, limitOrTo: number = 8) {
+export async function getPaginatedProperties(client?: SupabaseClient, pageOrFrom: number = 1, limitOrTo: number = 8, type?: 'sale' | 'rent') {
   const supabase = client || createBrowserClient()
   
   let from, to;
@@ -56,11 +56,16 @@ export async function getPaginatedProperties(client?: SupabaseClient, pageOrFrom
     to = from + limitOrTo - 1
   }
 
-  const { data, error, count } = await supabase
+  let query = supabase
     .from('properties')
     .select('*', { count: 'exact' })
     .order('created_at', { ascending: false })
-    .range(from, to)
+
+  if (type) {
+    query = query.eq('type', type)
+  }
+
+  const { data, error, count } = await query.range(from, to)
 
   if (error) {
     console.error('Error fetching paginated properties:', error)
@@ -108,19 +113,33 @@ export async function getFeaturedProperties(client?: SupabaseClient, limit: numb
 export async function getRandomFeaturedProperties(client?: SupabaseClient, count: number = 2) {
   const supabase = client || createBrowserClient()
   
-  // Fetch all featured properties to pick randomly
-  // If the table grows large, this should be an RPC or a better SQL query
+  // We fetch only IDs of all featured properties first to minimize data transfer
+  const { data: allFeatured, error: fetchError } = await supabase
+    .from('properties')
+    .select('id')
+    .eq('is_featured', true)
+
+  if (fetchError || !allFeatured || allFeatured.length === 0) {
+    console.error('Error fetching featured IDs:', fetchError)
+    return []
+  }
+
+  // Shuffle IDs and pick 'count' random ones
+  const randomIds = allFeatured
+    .sort(() => 0.5 - Math.random())
+    .slice(0, count)
+    .map(p => p.id)
+
+  // Fetch the full data for only those random IDs
   const { data, error } = await supabase
     .from('properties')
     .select('*')
-    .eq('is_featured', true)
+    .in('id', randomIds)
 
-  if (error || !data || data.length === 0) {
+  if (error || !data) {
     console.error('Error fetching random featured properties:', error)
     return []
   }
 
-  // Shuffle and pick
-  const shuffled = [...data].sort(() => 0.5 - Math.random())
-  return shuffled.slice(0, count).map(mapDbToProperty)
+  return data.map(mapDbToProperty)
 }

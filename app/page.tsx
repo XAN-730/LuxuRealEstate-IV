@@ -47,21 +47,7 @@ export default async function Home() {
         </Suspense>
 
         {/* New in Market */}
-        <section className="container mx-auto px-4 py-16 lg:px-8">
-          <div className="flex items-center justify-between mb-8">
-            <div>
-              <h2 className="text-3xl font-serif font-bold tracking-tight mb-2">New in Market</h2>
-              <p className="text-muted-foreground">Fresh opportunities added this week.</p>
-            </div>
-            <div className="flex items-center gap-2 p-1 bg-muted/50 rounded-lg">
-              <Button variant="ghost" size="sm" className="rounded-md bg-white shadow-sm text-xs font-bold px-4">All</Button>
-              <Button variant="ghost" size="sm" className="rounded-md text-xs font-bold px-4">Buy</Button>
-              <Button variant="ghost" size="sm" className="rounded-md text-xs font-bold px-4">Rent</Button>
-            </div>
-          </div>
-          
-          <PropertyGrid initialProperties={initialProperties} totalCount={totalCount} />
-        </section>
+        <PropertyGrid initialProperties={initialProperties} totalCount={totalCount} />
       </main>
 
       <Footer />
