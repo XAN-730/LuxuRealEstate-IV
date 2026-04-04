@@ -41,6 +41,21 @@ describe('Property Data Access Layer', () => {
     expect(result.total).toBe(20)
   })
 
+  it('should fetch paginated properties with 0-7 range', async () => {
+    const mockData = Array.from({ length: 8 }).map((_, i) => ({ id: `${i}`, title: `Prop ${i}`, slug: `prop-${i}` }))
+    const mockSupabase = {
+      from: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn().mockResolvedValue({ data: mockData, error: null, count: 20 })
+    }
+    vi.mocked(createClient).mockReturnValue(mockSupabase as any)
+
+    const result = await getPaginatedProperties(undefined, 0, 7)
+    expect(result.data.length).toBe(8)
+    expect(mockSupabase.range).toHaveBeenCalledWith(0, 7)
+  })
+
   it('should fetch a property by slug', async () => {
     const mockData = { id: '1', title: 'Test', slug: 'test', tags: [] }
     const mockSupabase = {

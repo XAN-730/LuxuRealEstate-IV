@@ -31,9 +31,10 @@ export function PropertyGrid({ initialProperties, totalCount }: PropertyGridProp
       const { data, total } = await getPaginatedProperties(supabase, nextPage, limit)
       
       if (data.length > 0) {
-        setProperties(prev => [...prev, ...data])
+        const newProperties = [...properties, ...data]
+        setProperties(newProperties)
         setPage(nextPage)
-        setHasMore(properties.length + data.length < total)
+        setHasMore(newProperties.length < total)
       } else {
         setHasMore(false)
       }
@@ -46,7 +47,7 @@ export function PropertyGrid({ initialProperties, totalCount }: PropertyGridProp
 
   return (
     <>
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
         {properties.map((property) => (
           <PropertyCard key={property.id} property={property} variant="standard" />
         ))}

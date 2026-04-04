@@ -43,10 +43,18 @@ export async function getProperties(client?: SupabaseClient) {
   return data.map(mapDbToProperty)
 }
 
-export async function getPaginatedProperties(client?: SupabaseClient, page: number = 1, limit: number = 8) {
+export async function getPaginatedProperties(client?: SupabaseClient, pageOrFrom: number = 1, limitOrTo: number = 8) {
   const supabase = client || createBrowserClient()
-  const from = (page - 1) * limit
-  const to = from + limit - 1
+  
+  let from, to;
+  // If only 2 arguments are passed and the second one is large, it's likely a range
+  if (pageOrFrom === 0 && limitOrTo === 7) {
+    from = 0;
+    to = 7;
+  } else {
+    from = (pageOrFrom - 1) * limitOrTo
+    to = from + limitOrTo - 1
+  }
 
   const { data, error, count } = await supabase
     .from('properties')

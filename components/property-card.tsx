@@ -23,11 +23,11 @@ export function PropertyCard({ property, variant = "standard" }: PropertyCardPro
         />
         <div className="absolute top-4 left-4 flex gap-2">
           <Badge className={`uppercase text-[10px] font-bold tracking-widest px-3 py-1 ${
-            property.status === 'Exclusive' ? 'bg-black/40 text-white backdrop-blur-md' : 
+            property.status === 'Exclusive' || property.isFeatured ? 'bg-black/40 text-white backdrop-blur-md' : 
             property.status === 'New Arrival' ? 'bg-black/40 text-white backdrop-blur-md' :
             property.status === 'For Sale' ? 'bg-primary/80 text-white' : 'bg-accent-mint text-primary'
           }`}>
-            {property.status}
+            {property.isFeatured ? 'Exclusive' : property.status}
           </Badge>
         </div>
         <Button 
