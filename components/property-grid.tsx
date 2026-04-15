@@ -1,11 +1,12 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
+import { useSearchParams, useRouter, usePathname } from "next/navigation"
 import { PropertyCard } from "@/components/property-card"
 import { PropertyCardSkeleton } from "@/components/property-skeleton"
 import { Button } from "@/components/ui/button"
-import { Property } from "@/lib/types"
-import { getPaginatedProperties } from "@/lib/properties"
+import { Property, PropertyFilters, PropertyCategory, PropertyStatus } from "@/lib/types"
+import { getFilteredProperties } from "@/lib/properties"
 import { createClient } from "@/lib/supabase/client"
 
 interface PropertyGridProps {
@@ -13,83 +14,149 @@ interface PropertyGridProps {
   totalCount: number;
 }
 
-type FilterType = "all" | "sale" | "rent"
-
 export function PropertyGrid({ initialProperties, totalCount }: PropertyGridProps) {
+  const router = useRouter()
+  const pathname = usePathname()
+  const searchParams = useSearchParams()
+  
   const [properties, setProperties] = useState<Property[]>(initialProperties)
-  const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
   const [total, setTotal] = useState(totalCount)
-  const [filter, setFilter] = useState<FilterType>("all")
   const [hasMore, setHasMore] = useState(initialProperties.length < totalCount)
+  
+  const currentPage = useRef(1)
+  const isFetching = useRef(false)
   const limit = 8
 
-  const fetchProperties = async (pageNum: number, currentFilter: FilterType, append: boolean = true) => {
+  // Helper to get filters from current URL
+  const getFiltersFromParams = useCallback((): PropertyFilters => {
+    return {
+      location: searchParams.get("location") || undefined,
+      minPrice: parseInt(searchParams.get("minPrice") || "0") || undefined,
+      maxPrice: parseInt(searchParams.get("maxPrice") || "10000000") || undefined,
+      category: (searchParams.get("category") as PropertyCategory) || undefined,
+      beds: parseInt(searchParams.get("beds") || "0") || undefined,
+      baths: parseInt(searchParams.get("baths") || "0") || undefined,
+      amenities: searchParams.get("amenities")?.split(",").filter(Boolean) || undefined,
+      status: (searchParams.get("status") as PropertyStatus) || "all",
+    }
+  }, [searchParams])
+
+  const fetchProperties = useCallback(async (pageNum: number, append: boolean = true) => {
+    if (isFetching.current) return
+    
+    isFetching.current = true
     setLoading(true)
     const supabase = createClient()
-    const type = currentFilter === "all" ? undefined : currentFilter
+    const currentFilters = getFiltersFromParams()
     
     try {
-      const { data, total: newTotal } = await getPaginatedProperties(supabase, pageNum, limit, type)
+      const { data, total: newTotal } = await getFilteredProperties(currentFilters, pageNum, limit, supabase)
       
-      if (append) {
-        const newProperties = [...properties, ...data]
-        setProperties(newProperties)
-        setHasMore(newProperties.length < newTotal)
-      } else {
-        setProperties(data)
-        setTotal(newTotal)
-        setHasMore(data.length < newTotal)
+      if (!data || data.length === 0) {
+        setHasMore(false)
+        if (!append) setProperties([])
+        return
       }
-      setPage(pageNum)
+
+      setProperties(prev => {
+        if (append) {
+          const existingIds = new Set(prev.map(p => p.id))
+          const newData = data.filter(p => !existingIds.has(p.id))
+          
+          // CRITICAL: If no new items were found, stop searching
+          if (newData.length === 0) {
+            setHasMore(false)
+            return prev
+          }
+
+          const combined = [...prev, ...newData]
+          // If we got less than the limit, we've reached the end of the DB
+          const reachedEnd = data.length < limit || combined.length >= newTotal
+          setHasMore(!reachedEnd)
+          return combined
+        } else {
+          setTotal(newTotal)
+          setHasMore(data.length === limit && data.length < newTotal)
+          return data
+        }
+      })
+      
+      currentPage.current = pageNum
     } catch (error) {
       console.error("Error fetching properties:", error)
+      setHasMore(false)
     } finally {
       setLoading(false)
+      isFetching.current = false
     }
-  }
+  }, [getFiltersFromParams, limit])
+
+  // Reset and fetch when search params change
+  useEffect(() => {
+    // Only fetch if it's NOT the first mount with default params
+    // Next.js handles initial server-side data, so we only need to fetch 
+    // when params actually change from the default or if we have filters.
+    const hasActiveFilters = searchParams.toString() !== "" && searchParams.toString() !== "status=all"
+    
+    if (hasActiveFilters) {
+      currentPage.current = 1
+      fetchProperties(1, false)
+    }
+  }, [searchParams, fetchProperties])
 
   const loadMore = () => {
-    if (loading || !hasMore) return
-    fetchProperties(page + 1, filter, true)
+    if (loading || !hasMore || isFetching.current) return
+    fetchProperties(currentPage.current + 1, true)
   }
 
-  const handleFilterChange = (newFilter: FilterType) => {
-    if (newFilter === filter || loading) return
-    setFilter(newFilter)
-    setPage(1)
-    fetchProperties(1, newFilter, false)
+  const handleStatusFilterChange = (newStatus: "all" | "sale" | "rent") => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (newStatus === "all") {
+      params.delete("status")
+    } else {
+      params.set("status", newStatus === "sale" ? "For Sale" : "For Rent")
+    }
+    
+    router.push(`${pathname}?${params.toString()}`, { scroll: false })
   }
+
+  const currentStatus = searchParams.get("status") === "For Rent" ? "rent" : 
+                  searchParams.get("status") === "For Sale" ? "sale" : "all"
 
   return (
     <section className="container mx-auto px-4 py-16 lg:px-8">
       <div className="flex items-center justify-between mb-8">
         <div>
-          <h2 className="text-3xl font-serif font-bold tracking-tight mb-2">New in Market</h2>
-          <p className="text-muted-foreground">Fresh opportunities added this week.</p>
+          <h2 className="text-3xl font-serif font-bold tracking-tight mb-2">
+            {searchParams.toString() && searchParams.toString() !== "status=all" ? "Filtered Results" : "New in Market"}
+          </h2>
+          <p className="text-muted-foreground">
+            {searchParams.toString() && searchParams.toString() !== "status=all" ? `Showing ${total} properties matching your criteria.` : "Fresh opportunities added this week."}
+          </p>
         </div>
         <div className="flex items-center gap-2 p-1 bg-muted/50 rounded-lg">
           <Button 
             variant="ghost" 
             size="sm" 
-            className={`rounded-md text-xs font-bold px-4 ${filter === 'all' ? 'bg-white shadow-sm' : ''}`}
-            onClick={() => handleFilterChange('all')}
+            className={`rounded-md text-xs font-bold px-4 ${currentStatus === 'all' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleStatusFilterChange('all')}
           >
             All
           </Button>
           <Button 
             variant="ghost" 
             size="sm" 
-            className={`rounded-md text-xs font-bold px-4 ${filter === 'sale' ? 'bg-white shadow-sm' : ''}`}
-            onClick={() => handleFilterChange('sale')}
+            className={`rounded-md text-xs font-bold px-4 ${currentStatus === 'sale' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleStatusFilterChange('sale')}
           >
             Buy
           </Button>
           <Button 
             variant="ghost" 
             size="sm" 
-            className={`rounded-md text-xs font-bold px-4 ${filter === 'rent' ? 'bg-white shadow-sm' : ''}`}
-            onClick={() => handleFilterChange('rent')}
+            className={`rounded-md text-xs font-bold px-4 ${currentStatus === 'rent' ? 'bg-white shadow-sm' : ''}`}
+            onClick={() => handleStatusFilterChange('rent')}
           >
             Rent
           </Button>

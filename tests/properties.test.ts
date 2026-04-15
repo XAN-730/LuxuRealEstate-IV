@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { getProperties, getPropertyBySlug, getFeaturedProperties, getPaginatedProperties, getRandomFeaturedProperties } from '../lib/properties'
+import { getProperties, getPropertyBySlug, getFeaturedProperties, getPaginatedProperties, getRandomFeaturedProperties, createProperty } from '../lib/properties'
 import { createClient } from '../lib/supabase/client'
 
 // Mock the Supabase client
@@ -101,6 +101,49 @@ describe('Property Data Access Layer', () => {
 
     const random = await getRandomFeaturedProperties(undefined, 2)
     expect(random.length).toBe(2)
+  })
+
+  it('should create a new property', async () => {
+    const mockInput = {
+      title: 'New Prop',
+      location: 'City',
+      price: 1000,
+      beds: 2,
+      baths: 1,
+      area: 100,
+      images: ['img1'],
+      status: 'For Sale' as any,
+      category: 'House' as any,
+      description: 'Desc'
+    }
+    const mockData = { id: 'new-id', ...mockInput, slug: 'new-prop' }
+    const mockSupabase = {
+      from: vi.fn().mockReturnThis(),
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: mockData, error: null })
+    }
+    vi.mocked(createClient).mockReturnValue(mockSupabase as any)
+
+    const result = await createProperty(mockInput)
+    expect(result.data).toBeDefined()
+    expect(result.data?.id).toBe('new-id')
+    expect(result.error).toBeNull()
+  })
+
+  it('should handle errors when creating a property', async () => {
+    const mockSupabase = {
+      from: vi.fn().mockReturnThis(),
+      insert: vi.fn().mockReturnThis(),
+      select: vi.fn().mockReturnThis(),
+      single: vi.fn().mockResolvedValue({ data: null, error: { message: 'Insert Error' } })
+    }
+    vi.mocked(createClient).mockReturnValue(mockSupabase as any)
+
+    const result = await createProperty({} as any)
+    expect(result.data).toBeNull()
+    expect(result.error).toBeDefined()
+    expect(result.error?.message).toBe('Insert Error')
   })
 
   it('should handle errors when fetching featured properties', async () => {

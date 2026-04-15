@@ -18,6 +18,8 @@ export const metadata: Metadata = {
   description: "Sophisticated properties for the discerning eye.",
 };
 
+import { Toaster } from "@/components/ui/sonner";
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -29,6 +31,7 @@ export default function RootLayout({
         className="antialiased"
       >
         {children}
+        <Toaster position="top-center" />
       </body>
     </html>
   );

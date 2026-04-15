@@ -1,6 +1,7 @@
 import { Search, SlidersHorizontal } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { SearchFiltersModal } from "./search-filters-modal"
 
 export function Hero() {
   const categories = ["All", "House", "Apartment", "Villa", "Penthouse"]
@@ -40,10 +41,7 @@ export function Hero() {
               {category}
             </Button>
           ))}
-          <Button variant="ghost" className="rounded-full flex items-center gap-2 h-10 px-4 text-sm font-medium">
-            <SlidersHorizontal className="h-4 w-4" />
-            Filters
-          </Button>
+          <SearchFiltersModal />
         </div>
       </div>
     </section>

@@ -20,6 +20,7 @@ export function Header() {
           <Link href="/rent" className="text-sm font-medium hover:text-primary transition-colors pb-1">Rent</Link>
           <Link href="/sell" className="text-sm font-medium hover:text-primary transition-colors pb-1">Sell</Link>
           <Link href="/saved" className="text-sm font-medium hover:text-primary transition-colors pb-1">Saved Homes</Link>
+          <Link href="/admin/properties/add" className="text-sm font-semibold text-primary hover:opacity-80 transition-opacity pb-1 border-b-2 border-transparent">Admin</Link>
         </nav>
 
         <div className="flex items-center gap-4">
@@ -29,10 +30,12 @@ export function Header() {
           <Button variant="ghost" size="icon" className="hidden sm:flex">
             <Bell className="h-5 w-5" />
           </Button>
-          <Avatar className="h-9 w-9 border border-border">
-            <AvatarImage src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=1470&auto=format&fit=crop" />
-            <AvatarFallback>JD</AvatarFallback>
-          </Avatar>
+          <Link href="/profile">
+            <Avatar className="h-9 w-9 border border-border cursor-pointer hover:ring-2 hover:ring-primary/20 transition-all">
+              <AvatarImage src="https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?q=80&w=1470&auto=format&fit=crop" />
+              <AvatarFallback>JD</AvatarFallback>
+            </Avatar>
+          </Link>
           <Button variant="ghost" size="icon" className="md:hidden">
             <Menu className="h-6 w-6" />
           </Button>
